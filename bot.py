@@ -1,3 +1,4 @@
+import os
 import asyncio
 import logging
 from aiogram import Bot, Dispatcher, F
@@ -314,8 +315,25 @@ async def cb_admin(callback: CallbackQuery):
     
     await callback.answer()
 
+async def health_check_server():
+    """Мини-HTTP сервер для Render (health check)."""
+    from aiohttp import web
+    async def handle(request):
+        return web.Response(text="Bot is alive 🎅")
+    app = web.Application()
+    app.router.add_get("/", handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.getenv("PORT", "8080"))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    logger.info(f"Health-check сервер на порту {port}")
+
 async def main():
+    import os
     logger.info("🎄 Бот Тайного Санты запускается...")
+    # Запускаем health-check сервер параллельно с ботом
+    asyncio.create_task(health_check_server())
     try:
         await dp.start_polling(bot)
     except Exception as e:
